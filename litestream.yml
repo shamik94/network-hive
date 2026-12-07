@@ -1,0 +1,14 @@
+# Litestream: continuous replication of the SQLite file to S3-compatible storage.
+# Values come from the environment (see .env.example).
+dbs:
+  - path: /data/hive.db
+    replicas:
+      - type: s3
+        bucket: ${LITESTREAM_BUCKET}
+        path: ${LITESTREAM_PATH}
+        endpoint: ${LITESTREAM_ENDPOINT}
+        region: ${LITESTREAM_REGION}
+        force-path-style: ${LITESTREAM_FORCE_PATH_STYLE}
+        sync-interval: 1s
+        snapshot-interval: 24h
+        retention: 168h

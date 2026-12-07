@@ -1,0 +1,62 @@
+# app        FastAPI service, DB on the named volume `db`
+# litestream sidecar that replicates /data/hive.db to S3-compatible storage
+# restore    one-shot: restores the DB from the replica if the volume is empty,
+#            then exits; app and litestream start after it.
+# Without LITESTREAM_BUCKET, restore and replication are skipped (local-only mode).
+
+x-litestream-env: &litestream-env
+  LITESTREAM_BUCKET: ${LITESTREAM_BUCKET:-}
+  LITESTREAM_PATH: ${LITESTREAM_PATH:-network-hive/hive.db}
+  LITESTREAM_ENDPOINT: ${LITESTREAM_ENDPOINT:-}
+  LITESTREAM_REGION: ${LITESTREAM_REGION:-us-east-1}
+  LITESTREAM_FORCE_PATH_STYLE: ${LITESTREAM_FORCE_PATH_STYLE:-false}
+  LITESTREAM_ACCESS_KEY_ID: ${LITESTREAM_ACCESS_KEY_ID:-}
+  LITESTREAM_SECRET_ACCESS_KEY: ${LITESTREAM_SECRET_ACCESS_KEY:-}
+
+services:
+  restore:
+    image: litestream/litestream:0.3.13
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ -z "$$LITESTREAM_BUCKET" ]; then echo "LITESTREAM_BUCKET not set: skipping restore"; exit 0; fi
+        exec litestream restore -if-db-not-exists -if-replica-exists /data/hive.db
+    environment: *litestream-env
+    volumes:
+      - db:/data
+      - ./litestream.yml:/etc/litestream.yml:ro
+
+  litestream:
+    image: litestream/litestream:0.3.13
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ -z "$$LITESTREAM_BUCKET" ]; then echo "LITESTREAM_BUCKET not set: replication disabled"; exit 0; fi
+        exec litestream replicate
+    environment: *litestream-env
+    volumes:
+      - db:/data
+      - ./litestream.yml:/etc/litestream.yml:ro
+    depends_on:
+      restore:
+        condition: service_completed_successfully
+    restart: on-failure
+
+  app:
+    build: .
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-claude-sonnet-5-5}
+      LLM_FALLBACKS: ${LLM_FALLBACKS:-default}
+      DB_PATH: /data/hive.db
+    volumes:
+      - db:/data
+    depends_on:
+      restore:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  db:
