@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network Hive · Berlin AI startup map</title>
+<script src="https://cdn.jsdelivr.net/npm/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6b66; --line: #e3e2dd;
+    --accent: #2f5bea; --high: #1f8a4c; --medium: #b07d10; --low: #b03a2e;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  body { display: grid; grid-template-rows: auto auto 1fr; }
+  header { display: flex; gap: 12px; align-items: center; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 15px; margin: 0 12px 0 0; white-space: nowrap; }
+  header form { display: flex; gap: 8px; flex: 1; max-width: 640px; }
+  input[type=url], input[type=text], select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  input[type=url] { flex: 1; }
+  button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  button.ghost { background: #fff; color: var(--accent); }
+  #status { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #status.err { color: var(--low); }
+  .filters { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 13px; }
+  .filters label { display: flex; gap: 6px; align-items: center; color: var(--muted); }
+  .legend { display: flex; gap: 10px; margin-left: auto; color: var(--muted); }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; background: var(--c); vertical-align: -1px; }
+  main { display: grid; grid-template-columns: 1fr 0; min-height: 0; }
+  main.open { grid-template-columns: 1fr 420px; }
+  #cy { min-height: 0; }
+  #empty { position: absolute; inset: 40% 0 auto 0; text-align: center; color: var(--muted); pointer-events: none; }
+  aside { overflow-y: auto; background: var(--panel); border-left: 1px solid var(--line); padding: 16px; }
+  aside h2 { margin: 0 0 2px; font-size: 18px; }
+  aside h3 { margin: 18px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .meta { color: var(--muted); font-size: 13px; }
+  .item { border-top: 1px solid var(--line); padding: 8px 0; }
+  .item .k { font-size: 12px; color: var(--muted); }
+  .item .v { font-weight: 500; word-break: break-word; }
+  .snip { color: var(--muted); font-size: 12px; font-style: italic; margin-top: 2px; }
+  .src { font-size: 12px; }
+  a { color: var(--accent); }
+  .badge { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 9px; border: 1px solid currentColor; margin-left: 6px; font-weight: 500; }
+  .badge.high { color: var(--high); } .badge.medium { color: var(--medium); } .badge.low { color: var(--low); }
+  .badge.manual { color: var(--accent); }
+  .link { cursor: pointer; color: var(--accent); }
+  .edit { font-size: 12px; margin-left: 6px; }
+  .close { float: right; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Network Hive</h1>
+  <form id="ingest">
+    <input id="url" type="url" placeholder="https://startup.example — paste a startup website" required>
+    <button id="go" type="submit">Ingest</button>
+  </form>
+  <div id="status"></div>
+</header>
+
+<div class="filters">
+  <label>Category
+    <select id="f-category">
+      <option value="">all</option>
+      <option>infra</option><option>agents</option><option>devtools</option>
+      <option>vertical_ai</option><option>data</option><option>genai_apps</option><option>other</option>
+    </select>
+  </label>
+  <label>Relationship
+    <select id="f-rel">
+      <option value="">all</option>
+      <option>founded_by</option><option>works_at</option><option>sells_to</option>
+      <option>invested_in</option><option>located_in</option><option>partners_with</option><option>offers</option>
+    </select>
+  </label>
+  <label>Confidence ≥
+    <select id="f-conf">
+      <option value="">any</option><option>low</option><option selected>medium</option><option>high</option>
+    </select>
+  </label>
+  <div class="legend" id="legend"></div>
+</div>
+
+<main id="main">
+  <div style="position:relative;min-height:0">
+    <div id="cy" style="position:absolute;inset:0"></div>
+    <div id="empty" hidden>No entities yet. Paste a startup URL above.</div>
+  </div>
+  <aside id="panel" hidden></aside>
+</main>
+
+<script>
+const COLORS = {
+  company: "#2f5bea", person: "#e07a2e", investor: "#1f8a4c",
+  customer_org: "#8e44ad", location: "#7f8c8d", product: "#c0392b",
+};
+const $ = (id) => document.getElementById(id);
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function safeUrl(u) { return /^https?:\/\//i.test(u || "") ? u : null; }
+function srcLink(u) {
+  const s = safeUrl(u);
+  return s ? `<a class="src" href="${esc(s)}" target="_blank" rel="noopener noreferrer">${esc(s.replace(/^https?:\/\//, ""))}</a>` : "";
+}
+function badge(conf, origin, verified) {
+  let b = conf ? `<span class="badge ${esc(conf)}">${esc(conf)}</span>` : "";
+  if (origin === "manual" || verified) b += `<span class="badge manual">verified</span>`;
+  return b;
+}
+function fmt(v) {
+  if (v && typeof v === "object" && "amount" in v) return `${v.amount} ${v.currency} / ${v.period} (list price)`;
+  if (typeof v === "boolean") return v ? "yes" : "no";
+  return typeof v === "object" ? JSON.stringify(v) : String(v);
+}
+function setStatus(msg, err = false) { $("status").textContent = msg; $("status").className = err ? "err" : ""; }
+
+$("legend").innerHTML = Object.entries(COLORS)
+  .map(([t, c]) => `<span style="--c:${c}">${t.replace("_", " ")}</span>`).join("");
+
+const cy = cytoscape({
+  container: $("cy"),
+  wheelSensitivity: 0.3,
+  style: [
+    { selector: "node", style: {
+        "background-color": (n) => COLORS[n.data("type")] || "#999",
+        "label": "data(label)", "font-size": 10, "color": "#333",
+        "text-valign": "bottom", "text-margin-y": 3,
+        "width": "mapData(degree, 0, 20, 14, 64)", "height": "mapData(degree, 0, 20, 14, 64)",
+        "text-max-width": 120, "text-wrap": "ellipsis" } },
+    { selector: "node[type = 'company']", style: { "font-weight": 600, "font-size": 12 } },
+    { selector: "edge", style: {
+        "width": 1.5, "line-color": "#c9c8c2", "target-arrow-color": "#c9c8c2",
+        "target-arrow-shape": "triangle", "arrow-scale": 0.7, "curve-style": "bezier",
+        "label": "data(type)", "font-size": 8, "color": "#999", "text-rotation": "autorotate",
+        "text-opacity": 0 } },
+    { selector: "edge[confidence = 'low']", style: { "line-style": "dashed" } },
+    { selector: "edge[?verified]", style: { "line-color": "#2f5bea", "target-arrow-color": "#2f5bea" } },
+    { selector: "edge:selected, edge.hl", style: { "text-opacity": 1, "line-color": "#555", "target-arrow-color": "#555" } },
+    { selector: "node:selected", style: { "border-width": 3, "border-color": "#1d1d1b" } },
+  ],
+});
+
+async function loadGraph() {
+  const p = new URLSearchParams();
+  if ($("f-category").value) p.set("category", $("f-category").value);
+  if ($("f-rel").value) p.set("rel_type", $("f-rel").value);
+  if ($("f-conf").value) p.set("min_confidence", $("f-conf").value);
+  const r = await fetch("/graph?" + p);
+  if (!r.ok) { setStatus("Could not load graph", true); return; }
+  const g = await r.json();
+  cy.elements().remove();
+  cy.add([...g.nodes, ...g.edges]);
+  $("empty").hidden = g.nodes.length > 0;
+  cy.layout({ name: "cose", animate: false, nodeRepulsion: 9000, idealEdgeLength: 90, padding: 30 }).run();
+}
+
+async function showEntity(id) {
+  const r = await fetch(`/entity/${id}`);
+  if (!r.ok) return;
+  const e = await r.json();
+  const attrs = e.attrs || {};
+  const facts = e.facts.map((f) => `
+    <div class="item">
+      <div class="k">${esc(f.field)} ${badge(f.confidence, f.origin, f.verified)}
+        <a class="edit link" data-fact="${f.id}">edit</a></div>
+      <div class="v">${esc(fmt(f.value))}</div>
+      ${f.evidence_snippet ? `<div class="snip">“${esc(f.evidence_snippet)}”</div>` : ""}
+      ${srcLink(f.source_url)}
+    </div>`).join("");
+  const rels = e.relationships.map((x) => `
+    <div class="item">
+      <div class="k">${x.direction === "out" ? "" : "← "}${esc(x.type)}${x.direction === "out" ? " →" : ""}
+        ${badge(x.confidence, x.origin, x.verified)}</div>
+      <div class="v"><span class="link" data-entity="${x.other_id}">${esc(x.other_name)}</span>
+        <span class="meta">${esc(x.other_type)}</span></div>
+      ${x.evidence_snippet ? `<div class="snip">“${esc(x.evidence_snippet)}”</div>` : ""}
+      ${srcLink(x.evidence_url)}
+    </div>`).join("");
+  const sources = [...new Set([...e.facts.map((f) => f.source_url), ...e.relationships.map((x) => x.evidence_url)].filter(safeUrl))];
+  $("panel").innerHTML = `
+    <button class="ghost close" id="close">✕</button>
+    <h2>${esc(e.name)}</h2>
+    <div class="meta">${esc(e.type)}${e.domain ? " · " + srcLink("https://" + e.domain) : ""}
+      ${attrs.category ? " · " + esc(attrs.category) : ""}${attrs.role ? " · " + esc(attrs.role) : ""}</div>
+    ${attrs.one_liner ? `<p>${esc(attrs.one_liner)}</p>` : ""}
+    <h3>Facts (${e.facts.length})</h3>${facts || '<div class="meta">none</div>'}
+    <h3>Relationships (${e.relationships.length})</h3>${rels || '<div class="meta">none</div>'}
+    <h3>Sources (${sources.length})</h3>${sources.map((s) => `<div>${srcLink(s)}</div>`).join("") || '<div class="meta">none</div>'}
+    <p class="meta">Prices are published list prices, never contract prices.</p>`;
+  $("panel").hidden = false;
+  $("main").classList.add("open");
+  cy.resize();
+}
+
+function showEdge(d) {
+  const src = cy.getElementById(d.source).data("label"), tgt = cy.getElementById(d.target).data("label");
+  $("panel").innerHTML = `
+    <button class="ghost close" id="close">✕</button>
+    <h2>${esc(d.type)}</h2>
+    <div class="meta">${esc(src)} → ${esc(tgt)} ${badge(d.confidence, d.origin, d.verified)}</div>
+    <h3>Evidence</h3>
+    ${d.evidence_snippet ? `<div class="snip">“${esc(d.evidence_snippet)}”</div>` : '<div class="meta">none</div>'}
+    ${srcLink(d.evidence_url)}`;
+  $("panel").hidden = false;
+  $("main").classList.add("open");
+  cy.resize();
+}
+
+$("panel").addEventListener("click", async (ev) => {
+  const t = ev.target;
+  if (t.id === "close") { $("panel").hidden = true; $("main").classList.remove("open"); cy.resize(); return; }
+  if (t.dataset.entity) {
+    cy.$(":selected").unselect();
+    cy.getElementById("n" + t.dataset.entity).select();
+    return showEntity(t.dataset.entity);
+  }
+  if (t.dataset.fact) {
+    const raw = prompt("New value (JSON or plain text):");
+    if (raw === null) return;
+    let value; try { value = JSON.parse(raw); } catch { value = raw; }
+    const r = await fetch(`/fact/${t.dataset.fact}`, {
+      method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ value }),
+    });
+    if (!r.ok) { setStatus("Update failed", true); return; }
+    const sel = cy.$("node:selected");
+    if (sel.length) showEntity(sel.data("entity_id"));
+    setStatus("Fact updated and marked verified.");
+  }
+});
+
+cy.on("tap", "node", (ev) => showEntity(ev.target.data("entity_id")));
+cy.on("tap", "edge", (ev) => showEdge(ev.target.data()));
+cy.on("mouseover", "node", (ev) => ev.target.connectedEdges().addClass("hl"));
+cy.on("mouseout", "node", (ev) => ev.target.connectedEdges().removeClass("hl"));
+["f-category", "f-rel", "f-conf"].forEach((id) => $(id).addEventListener("change", loadGraph));
+
+$("ingest").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const url = $("url").value.trim();
+  $("go").disabled = true;
+  setStatus(`Crawling and extracting ${url} … (this takes ~20–60 s)`);
+  try {
+    const r = await fetch("/ingest", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }),
+    });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) { setStatus(`Failed: ${body.detail || r.status}`, true); return; }
+    const dropped = (body.dropped_facts || []).length;
+    setStatus(`Ingested ${body.name}: ${body.facts.length} facts, ${body.relationships.length} relationships` +
+      (dropped ? `, ${dropped} unsupported facts dropped` : "") + ".");
+    $("url").value = "";
+    await loadGraph();
+    cy.$(":selected").unselect();
+    cy.getElementById("n" + body.id).select();
+    showEntity(body.id);
+  } catch (e) {
+    setStatus(`Failed: ${e}`, true);
+  } finally {
+    $("go").disabled = false;
+  }
+});
+
+loadGraph();
+</script>
+</body>
+</html>

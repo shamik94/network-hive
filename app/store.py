@@ -508,6 +508,8 @@ def graph(
                 "confidence": e["confidence"],
                 "verified": bool(e["verified"]),
                 "origin": e["origin"],
+                "evidence_url": e["evidence_url"],
+                "evidence_snippet": e["evidence_snippet"],
             }
         }
         for e in edges
