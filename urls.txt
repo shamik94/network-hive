@@ -1,0 +1,7 @@
+# One startup website per line. Lines starting with # are ignored.
+# Then run: python scripts/seed.py urls.txt
+https://startup-one.example
+https://startup-two.example
+https://startup-three.example
+https://startup-four.example
+https://startup-five.example
