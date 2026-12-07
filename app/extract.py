@@ -42,24 +42,31 @@ def _anthropic_client() -> Any:
 def call_llm(system: str, user: str, json_schema: dict[str, Any]) -> str:
     """Send one prompt and return JSON text that follows `json_schema`.
 
-    This is the only function that knows about the LLM provider.
+    This is the only function that knows about the LLM provider. The schema is
+    included in the prompt instead of `output_config.format`: the full Pydantic
+    schema is large enough for constrained decoding to hit Anthropic's compiled
+    grammar limit, while local Pydantic validation still enforces correctness.
     """
-    import anthropic
-
     client = _anthropic_client()
     kwargs: dict[str, Any] = {}
     fallback = os.environ.get("LLM_FALLBACKS", "default").strip()
     if fallback:
         # Server-side fallback to another model if the primary declines the request.
         kwargs = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": fallback}
+    schema_text = json.dumps(json_schema, separators=(",", ":"), ensure_ascii=False)
     resp = client.beta.messages.create(
         model=os.environ.get("LLM_MODEL", DEFAULT_MODEL),
         max_tokens=16000,
         system=system,
-        messages=[{"role": "user", "content": user}],
-        output_config={
-            "format": {"type": "json_schema", "schema": anthropic.transform_schema(json_schema)}
-        },
+        messages=[
+            {
+                "role": "user",
+                "content": (
+                    f"{user}\n\nReturn only valid JSON that conforms to this JSON Schema. "
+                    f"Do not wrap it in Markdown.\n{schema_text}"
+                ),
+            }
+        ],
         **kwargs,
     )
     if resp.stop_reason in ("refusal", "max_tokens"):
