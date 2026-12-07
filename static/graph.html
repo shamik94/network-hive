@@ -126,11 +126,13 @@ const cy = cytoscape({
   style: [
     { selector: "node", style: {
         "background-color": (n) => COLORS[n.data("type")] || "#999",
-        "label": "data(label)", "font-size": 10, "color": "#333",
+        "label": "data(label)", "font-size": 12, "color": "#333",
         "text-valign": "bottom", "text-margin-y": 3,
         "width": "mapData(degree, 0, 20, 14, 64)", "height": "mapData(degree, 0, 20, 14, 64)",
-        "text-max-width": 120, "text-wrap": "ellipsis" } },
-    { selector: "node[type = 'company']", style: { "font-weight": 600, "font-size": 12 } },
+        "text-max-width": 120, "text-wrap": "ellipsis",
+        "text-background-color": "#f7f7f5", "text-background-opacity": 0.85,
+        "text-background-padding": 2, "text-background-shape": "roundrectangle" } },
+    { selector: "node[type = 'company']", style: { "font-weight": 600, "font-size": 14 } },
     { selector: "edge", style: {
         "width": 1.5, "line-color": "#c9c8c2", "target-arrow-color": "#c9c8c2",
         "target-arrow-shape": "triangle", "arrow-scale": 0.7, "curve-style": "bezier",
@@ -154,7 +156,11 @@ async function loadGraph() {
   cy.elements().remove();
   cy.add([...g.nodes, ...g.edges]);
   $("empty").hidden = g.nodes.length > 0;
-  cy.layout({ name: "cose", animate: false, nodeRepulsion: 9000, idealEdgeLength: 90, padding: 30 }).run();
+  cy.layout({
+    name: "cose", animate: false, randomize: true, padding: 30,
+    nodeRepulsion: () => 400000, idealEdgeLength: () => 110, edgeElasticity: () => 100,
+    nodeOverlap: 40, gravity: 0.3, numIter: 2500, componentSpacing: 120,
+  }).run();
 }
 
 async function showEntity(id) {
