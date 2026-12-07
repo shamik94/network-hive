@@ -1,0 +1,54 @@
+{
+  "company": {
+    "name": {"value": "Acme AI", "source_url": "https://acme.ai/impressum", "evidence_snippet": "Acme AI GmbH", "confidence": "high"},
+    "domain": null,
+    "one_liner": {"value": "AI agents that resolve customer support tickets end to end", "source_url": "https://acme.ai/", "evidence_snippet": "Acme AI builds AI agents that resolve customer support tickets end to end.", "confidence": "high"},
+    "category": {"value": "agents", "source_url": "https://acme.ai/", "evidence_snippet": "Acme AI builds AI agents that resolve customer support tickets end to end.", "confidence": "high"},
+    "stage": null,
+    "founded_year": {"value": 2023, "source_url": "https://acme.ai/team", "evidence_snippet": "Acme AI was founded in 2023 in Berlin by Jane Doe and Max Mustermann.", "confidence": "high"}
+  },
+  "users": [
+    {"value": "Customer support teams", "source_url": "https://acme.ai/", "evidence_snippet": "Support teams at fast-growing companies use Acme AI every day", "confidence": "high"}
+  ],
+  "customers": {
+    "orgs": [
+      {"name": "Siemens", "source_url": "https://acme.ai/", "evidence_snippet": "[img: Siemens]", "confidence": "high"},
+      {"name": "BVG", "source_url": "https://acme.ai/customers", "evidence_snippet": "BVG uses Acme AI to answer passenger questions around the clock.", "confidence": "high"},
+      {"name": "Zalando", "source_url": "https://acme.ai/", "evidence_snippet": "[img: Zalando]", "confidence": "medium"}
+    ],
+    "segment": {"value": "Mid-sized and enterprise companies in DACH with large support teams", "source_url": "https://acme.ai/customers", "evidence_snippet": "Acme AI serves mid-sized and enterprise companies across the DACH region", "confidence": "high"}
+  },
+  "buyer": {"value": "Head of Customer Service", "source_url": "https://acme.ai/customers", "evidence_snippet": "Support leaders and Heads of Customer Service choose Acme AI", "confidence": "medium"},
+  "pricing": {
+    "model": {"value": "seat", "source_url": "https://acme.ai/pricing", "evidence_snippet": "Simple per-seat pricing", "confidence": "high"},
+    "free_tier": {"value": true, "source_url": "https://acme.ai/pricing", "evidence_snippet": "Free forever for up to 2 seats.", "confidence": "high"},
+    "lowest_paid_price": {"value": {"amount": 49, "currency": "EUR", "period": "month"}, "source_url": "https://acme.ai/pricing", "evidence_snippet": "€49 per seat per month, billed annually.", "confidence": "high"},
+    "pricing_url": "https://acme.ai/pricing"
+  },
+  "place": {
+    "hq_city": {"value": "Berlin", "source_url": "https://acme.ai/impressum", "evidence_snippet": "10119 Berlin", "confidence": "high"},
+    "address": {"value": "Torstraße 1, 10119 Berlin", "source_url": "https://acme.ai/impressum", "evidence_snippet": "Torstraße 1 10119 Berlin", "confidence": "high"},
+    "other_offices": [
+      {"value": "Munich", "source_url": "https://acme.ai/team", "evidence_snippet": "offices in Berlin and Munich", "confidence": "high"}
+    ],
+    "markets_served": [
+      {"value": "DACH", "source_url": "https://acme.ai/customers", "evidence_snippet": "across the DACH region", "confidence": "high"}
+    ]
+  },
+  "people": [
+    {"name": "Jane Doe", "role": "Co-founder & CEO", "is_founder": true, "source_url": "https://acme.ai/team", "evidence_snippet": "Jane Doe – Co-founder & CEO", "confidence": "high"},
+    {"name": "Max Mustermann", "role": "Co-founder & CTO", "is_founder": true, "source_url": "https://acme.ai/team", "evidence_snippet": "Max Mustermann – Co-founder & CTO", "confidence": "high"},
+    {"name": "Erika Musterfrau", "role": "VP Sales", "is_founder": false, "source_url": "https://acme.ai/team", "evidence_snippet": "Erika Musterfrau – VP Sales", "confidence": "high"},
+    {"name": "Jane Doe", "role": "Geschäftsführer", "is_founder": false, "source_url": "https://acme.ai/impressum", "evidence_snippet": "Geschäftsführer: Jane Doe, Max Mustermann", "confidence": "high"}
+  ],
+  "investors": [
+    {"name": "Point Nine Capital", "source_url": "https://acme.ai/", "evidence_snippet": "Backed by Point Nine Capital and Cherry Ventures.", "confidence": "high"},
+    {"name": "Cherry Ventures", "source_url": "https://acme.ai/", "evidence_snippet": "Backed by Point Nine Capital and Cherry Ventures.", "confidence": "high"},
+    {"name": "Sequoia Capital", "source_url": "https://acme.ai/", "evidence_snippet": "Backed by Sequoia Capital", "confidence": "low"}
+  ],
+  "partners": [
+    {"name": "Zendesk", "kind": "integration", "source_url": "https://acme.ai/", "evidence_snippet": "Works with Zendesk and Salesforce out of the box.", "confidence": "high"},
+    {"name": "Salesforce", "kind": "integration", "source_url": "https://acme.ai/", "evidence_snippet": "Works with Zendesk and Salesforce out of the box.", "confidence": "high"}
+  ],
+  "products": []
+}
